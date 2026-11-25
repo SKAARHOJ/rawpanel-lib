@@ -30,6 +30,7 @@ type HWC struct {
 	HWCid            int32     `json:"HWCid"`
 	AnalogKey        string    `json:"AnalogKey,omitempty"`        // set on analog components, e.g. "av1"
 	EncoderDriverKey string    `json:"EncoderDriverKey,omitempty"` // set on encoders, e.g. "enc3"
+	IOKey            string    `json:"IOKey,omitempty"`            // set on IO components with a calibration, e.g. the "Jog" wheel
 	Config           HWCConfig `json:"Config"`
 }
 
@@ -52,6 +53,35 @@ type HWCConfig struct {
 	Hysteresis     *int32 `json:"Hysteresis,omitempty"`     // shows up on the XC8 BPI panels
 	KineticTimeout *int32 `json:"KineticTimeout,omitempty"` // shows up on the XC8 BPI panels
 	TicksPerPulse  *int32 `json:"TicksPerPulse,omitempty"`  // encoders only
+
+	// Motorized jog wheel (JogWheelV2, IOKey entries). The wheel's own flash holds
+	// these; the hardware manager reports them live and writes them on save.
+	UserRangeDeg *int32   `json:"UserRangeDeg,omitempty"` // signed travel of the user range in degrees, 0 = default range
+	SnapPoints   *[]int32 `json:"SnapPoints,omitempty"`   // snap point output values 0..1000, ascending
+
+	// Transient fields. JogLive is a live readout on the way out and is never
+	// stored. JogAction makes a profile a command (range capture and so on), see
+	// the hardware manager; it is never stored either.
+	JogLive   *JogLive `json:"JogLive,omitempty"`
+	JogAction string   `json:"JogAction,omitempty"`
+}
+
+// JogLive is the live state of a jog wheel's user setup, as the hardware manager
+// reads it from the wheel.
+type JogLive struct {
+	FirmwareVersion int32    `json:"FirmwareVersion"`
+	Supported       bool     `json:"Supported"`            // firmware has the user range / snap point registers
+	Mode            int32    `json:"Mode"`                 // current haptic mode of the wheel
+	Override        bool     `json:"Override"`             // the calibrator holds the wheel's mode
+	Capturing       *bool    `json:"Capturing,omitempty"`  // between RangeStart and RangeStop
+	CaptureDeg      *float64 `json:"CaptureDeg,omitempty"` // signed travel since RangeStart
+	LastError       *int32   `json:"LastError,omitempty"`  // firmware error code of the last command, 0 = ok
+	SnapsDirty      *bool    `json:"SnapsDirty,omitempty"`
+	SnapOwnRangeDeg *float64 `json:"SnapOwnRangeDeg,omitempty"` // snap mode's own range, 0 = follows the user range
+	SnapRangeDeg    *float64 `json:"SnapRangeDeg,omitempty"`    // range the snap points are placed on
+	SnapMarginDeg   *float64 `json:"SnapMarginDeg,omitempty"`   // closest a snap point may be to 0 or 1000
+	SnapSpacingDeg  *float64 `json:"SnapSpacingDeg,omitempty"`  // closest two snap points may be
+	Generation      *int32   `json:"Generation,omitempty"`      // bumped on every save in the wheel
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string

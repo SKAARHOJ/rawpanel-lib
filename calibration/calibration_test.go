@@ -112,3 +112,25 @@ func TestProfileEncodesAsBareArray(t *testing.T) {
 		t.Errorf("encoded as %T, want a JSON array: %s", v, out)
 	}
 }
+
+// A jog wheel entry round-trips with its arrays and the live readout intact.
+func TestJogEntryRoundTrip(t *testing.T) {
+	const jog = `[{"HWCid":12,"IOKey":"Jog","Config":{"Type":"JogWheelV2","Comment":"Jog","UserRangeDeg":720,"SnapPoints":[250,500],"JogLive":{"FirmwareVersion":11,"Supported":true,"Mode":16,"Override":false,"CaptureDeg":0,"LastError":0}}}]`
+	p, err := Parse(jog)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	out, err := p.JSON()
+	if err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	if out != jog {
+		t.Errorf("round-trip changed the jog entry:\n want: %s\n  got: %s", jog, out)
+	}
+	// An empty snap list must survive as [], not vanish: the panel checks the key is present.
+	empty := `[{"HWCid":12,"IOKey":"Jog","Config":{"Type":"JogWheelV2","UserRangeDeg":0,"SnapPoints":[]}}]`
+	p, _ = Parse(empty)
+	if out, _ = p.JSON(); out != empty {
+		t.Errorf("empty jog values not kept:\n want: %s\n  got: %s", empty, out)
+	}
+}
