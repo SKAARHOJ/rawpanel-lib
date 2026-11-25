@@ -82,6 +82,7 @@ type JogLive struct {
 	SnapMarginDeg   *float64 `json:"SnapMarginDeg,omitempty"`   // closest a snap point may be to 0 or 1000
 	SnapSpacingDeg  *float64 `json:"SnapSpacingDeg,omitempty"`  // closest two snap points may be
 	Generation      *int32   `json:"Generation,omitempty"`      // bumped on every save in the wheel
+	ZeroValid       *bool    `json:"ZeroValid,omitempty"`       // a basic zero (modes 10-14) is stored
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
