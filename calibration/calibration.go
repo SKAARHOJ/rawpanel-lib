@@ -83,6 +83,12 @@ type JogLive struct {
 	SnapSpacingDeg  *float64 `json:"SnapSpacingDeg,omitempty"`  // closest two snap points may be
 	Generation      *int32   `json:"Generation,omitempty"`      // bumped on every save in the wheel
 	ZeroValid       *bool    `json:"ZeroValid,omitempty"`       // a basic zero (modes 10-14) is stored
+	// Other Raw Panel clients (Reactor, TCP clients) besides the one asking. They can
+	// disturb a calibration; Isolate disconnects them for a while.
+	OtherClients     []string `json:"OtherClients,omitempty"`
+	Isolated         bool     `json:"Isolated,omitempty"`         // some client holds the panel to itself
+	IsolatedBySelf   bool     `json:"IsolatedBySelf,omitempty"`   // ... and it is the one asking
+	IsolationLeftSec int32    `json:"IsolationLeftSec,omitempty"` // until it ends unless refreshed
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
