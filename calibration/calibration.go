@@ -64,6 +64,10 @@ type HWCConfig struct {
 	// the hardware manager; it is never stored either.
 	JogLive   *JogLive `json:"JogLive,omitempty"`
 	JogAction string   `json:"JogAction,omitempty"`
+	// Jog wheel mode settings (Tune): {"<register>": value}. Stored in the profile
+	// and written to the wheel at start (it keeps them in RAM only); with JogAction
+	// ReadParams / SetParams it names the registers to read or write live.
+	ModeParams map[string]float64 `json:"ModeParams,omitempty"`
 }
 
 // JogLive is the live state of a jog wheel's user setup, as the hardware manager
@@ -93,6 +97,8 @@ type JogLive struct {
 	PulsesPerTurn *int32   `json:"PulsesPerTurn,omitempty"` // pulse modes (0-6): detents per turn
 	ShuttleMaxDeg *float64 `json:"ShuttleMaxDeg,omitempty"` // shuttle (9): angle of full speed
 	KnobDeg       *float64 `json:"KnobDeg,omitempty"`       // knob angle from the first LED (FW 12+, needs a basic zero)
+	// Mode settings read or written by the ReadParams / SetParams action just run.
+	Params map[string]float64 `json:"Params,omitempty"`
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
