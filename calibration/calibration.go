@@ -89,6 +89,9 @@ type JogLive struct {
 	Isolated         bool     `json:"Isolated,omitempty"`         // some client holds the panel to itself
 	IsolatedBySelf   bool     `json:"IsolatedBySelf,omitempty"`   // ... and it is the one asking
 	IsolationLeftSec int32    `json:"IsolationLeftSec,omitempty"` // until it ends unless refreshed
+	// How motion maps to turning in the current mode, for drawing it.
+	PulsesPerTurn *int32   `json:"PulsesPerTurn,omitempty"` // pulse modes (0-6): detents per turn
+	ShuttleMaxDeg *float64 `json:"ShuttleMaxDeg,omitempty"` // shuttle (9): angle of full speed
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
