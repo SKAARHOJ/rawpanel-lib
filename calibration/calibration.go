@@ -92,6 +92,7 @@ type JogLive struct {
 	// How motion maps to turning in the current mode, for drawing it.
 	PulsesPerTurn *int32   `json:"PulsesPerTurn,omitempty"` // pulse modes (0-6): detents per turn
 	ShuttleMaxDeg *float64 `json:"ShuttleMaxDeg,omitempty"` // shuttle (9): angle of full speed
+	KnobDeg       *float64 `json:"KnobDeg,omitempty"`       // knob angle from the first LED (FW 12+, needs a basic zero)
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
