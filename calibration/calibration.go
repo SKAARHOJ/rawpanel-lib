@@ -97,6 +97,10 @@ type JogLive struct {
 	PulsesPerTurn *int32   `json:"PulsesPerTurn,omitempty"` // pulse modes (0-6): detents per turn
 	ShuttleMaxDeg *float64 `json:"ShuttleMaxDeg,omitempty"` // shuttle (9): angle of full speed
 	KnobDeg       *float64 `json:"KnobDeg,omitempty"`       // knob angle from the first LED (FW 12+, needs a basic zero)
+	// Shuttle home (FW 17+): where entering shuttle turns the knob, from the first LED
+	// (-1 = none), and whether that is switched on (runtime switch, mode setting 171).
+	ShuttleHomeDeg *float64 `json:"ShuttleHomeDeg,omitempty"`
+	ShuttleHomeOn  *bool    `json:"ShuttleHomeOn,omitempty"`
 	// Volume modes (10-16): the position now, 0..1000. Events miss moves made by a
 	// host target (they are not echoed to the host), this does not.
 	Position *int32 `json:"Position,omitempty"`
