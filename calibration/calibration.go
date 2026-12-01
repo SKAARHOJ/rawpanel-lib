@@ -106,6 +106,21 @@ type JogLive struct {
 	Position *int32 `json:"Position,omitempty"`
 	// Mode settings read or written by the ReadParams / SetParams action just run.
 	Params map[string]float64 `json:"Params,omitempty"`
+	// The cogging map of modes 22/23 (FW 0x16+), measured by the wheel itself
+	// (JogAction CogStart / CogCancel / CogSave / CogErase).
+	Cog *JogCog `json:"Cog,omitempty"`
+}
+
+// JogCog is the state of a jog wheel's cogging map (registers 176/177).
+type JogCog struct {
+	Running  bool  `json:"Running"`  // a measurement turns the knob (~80 s, hands off)
+	Map      bool  `json:"Map"`      // a map is in use
+	Saved    bool  `json:"Saved"`    // the map in use is the saved one
+	Failed   bool  `json:"Failed"`   // the last measurement stopped early (knob held, mode changed)
+	FlashMap bool  `json:"FlashMap"` // a map is saved in the wheel
+	Phase    int32 `json:"Phase"`    // 0 idle, 1 settle, 2/3 sweep forward/back, 4 speeds, 5/6 refine forward/back
+	Progress int32 `json:"Progress"` // %, 100 = a finished map
+	MapMv    int32 `json:"MapMv"`    // rms of the map in use, mV
 }
 
 // Parse decodes a profile as it arrives in CalibrationProfile.Json. An empty string
