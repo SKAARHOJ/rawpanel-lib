@@ -232,6 +232,27 @@ func (img *MonoImg) SetOLEDPixelColor(color int) {
 	img.OLEDPixelColor = uint16(((b & 0b11111) << 11) | ((g & 0b111111) << 5) | (r & 0b11111))
 }
 
+// SetOLEDBckgColorRGB sets the background colour from 8-bit RGB, keeping the full 16-bit
+// precision (SetOLEDBckgColor takes the 6-bit UniSketch colour, 2 bits per channel).
+func (img *MonoImg) SetOLEDBckgColorRGB(r, g, b uint8) {
+	img.OLEDBckgColor = RGBToRGB16Bit(r, g, b)
+}
+
+// SetOLEDPixelColorRGB sets the pixel colour from 8-bit RGB, keeping the full 16-bit
+// precision (SetOLEDPixelColor takes the 6-bit UniSketch colour, 2 bits per channel).
+func (img *MonoImg) SetOLEDPixelColorRGB(r, g, b uint8) {
+	img.OLEDPixelColor = RGBToRGB16Bit(r, g, b)
+}
+
+// RGBToRGB16Bit packs 8-bit RGB into the 16-bit colour used for the OLED/TFT images:
+// bbbbbggg gggrrrrr. Same scaling as Reactor's get16bitOLEDcolor for graphics.
+func RGBToRGB16Bit(r, g, b uint8) uint16 {
+	r5 := su.MapValue(int(r), 0, 255, 0, 31)
+	g6 := su.MapValue(int(g), 0, 255, 0, 63)
+	b5 := su.MapValue(int(b), 0, 255, 0, 31)
+	return uint16(((b5 & 0b11111) << 11) | ((g6 & 0b111111) << 5) | (r5 & 0b11111))
+}
+
 // Draws pixel in a given position
 func (img *MonoImg) DrawPixel(x int, y int, color bool) {
 	x += img.bbox_x
