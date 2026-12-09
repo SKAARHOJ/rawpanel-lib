@@ -46,6 +46,10 @@ const touchUIMarkerTypeKey = touchUITypeBase + 200
 // the widget-ordinal range and the marker key above.
 const touchUIEqBandTypeKey = touchUITypeBase + 210
 
+// touchUICompressorParamTypeKey is the TypeIndex key for a COMPRESSOR's member parameters,
+// clear of the widget-ordinal range, markers, and equalizer band parameters above.
+const touchUICompressorParamTypeKey = touchUITypeBase + 220
+
 // touchUIMarkerTypeDef is the type def for one overlay marker HWC. A marker draws nothing on
 // the panel itself — it positions a box on its parent VIDEO widget — so it is inert except for
 // two capabilities that are NOT decoration, because clients gate feedback on them:
@@ -72,11 +76,9 @@ func touchUIMarkerTypeDef() topology.TopologyHWcTypeDef {
 }
 
 // markerComponents derives one topology component per overlay marker on a VIDEO widget, and
-// registers the shared marker type def on first use. Markers MUST be real components — unlike a
-// compressor's member parameters, which stay invisible to the topology and are therefore
-// addressable only by compressor-aware clients. A marker exists precisely so a general-purpose
-// client can bind an ordinary feedback to it, and it can only do that for an HWC the panel
-// advertises.
+// registers the shared marker type def on first use. Markers MUST be real components: a marker
+// exists precisely so a general-purpose client can bind an ordinary feedback to it, and it can
+// only do that for an HWC the panel advertises.
 //
 // They are drawn as a stack inside the parent's rect: a marker has no place of its own on the
 // screen (it paints a box on the video), so anchoring it to its parent is what makes it
@@ -155,11 +157,10 @@ var eqRoleAbbrev = map[rwp.TouchUIEqualizerParam_RoleE]string{
 // eqBandComponents derives one topology component per band parameter of an EQUALIZER, and
 // registers the shared type def on first use.
 //
-// Unlike a compressor's member parameters — which stay invisible to the topology and are
-// therefore reachable only by compressor-aware clients — these MUST be real components. An EQ
-// is driven from the encoders and faders around it far more often than from the glass, and a
-// client can only bind a behavior to an HWC the panel advertises: without this, "Band 3 Freq"
-// would not exist as far as a configurator is concerned.
+// Each band parameter MUST be a real component: an EQ is driven from the encoders and faders
+// around it far more often than from the glass, and a client can only bind a behavior to an HWC
+// the panel advertises — without this, "Band 3 Freq" would not exist as far as a configurator
+// is concerned.
 //
 // They are laid out as a grid inside the parent's rect, one column per band and one row per
 // role, which is the arrangement a console puts them in and the only spatial clue available —
@@ -235,6 +236,102 @@ func eqBandComponents(top *topology.Topology, widget *rwp.TouchUIWidget, parent 
 			Type:         touchUIEqBandTypeKey,
 			X:            parent.X + cellW*column[p.GetBand()] + (cellW-boxW)/2,
 			Y:            parent.Y + parentH - gridH + cellH*row[p.GetRole()] + (cellH-boxH)/2,
+			TypeOverride: &override,
+		})
+	}
+	return out
+}
+
+// touchUICompressorParamTypeDef is the type def for one COMPRESSOR member parameter HWC. Each
+// is an ordinary fader: it emits Absolute and is driven back like a motorized one, with a text
+// Disp so Reactor's text feedback path reaches it (dispatch/DFeedback.go gates on Disp != nil).
+func touchUICompressorParamTypeDef() topology.TopologyHWcTypeDef {
+	return topology.TopologyHWcTypeDef{
+		W:      touchUICellTenthMM/2 - touchUICellGapTenthMM,
+		H:      touchUICellTenthMM/3 - touchUICellGapTenthMM,
+		Subidx: -1,
+		Desc:   "TouchUI compressor parameter",
+		In:     "av",
+		Ext:    "pos",
+		Out:    "rgb",
+		Disp:   &topology.TopologyHWcTypeDef_Display{W: 12, H: 2, Subidx: -1, Type: "text"},
+		Sub: []topology.TopologyHWcTypeDefSubEl{
+			subRect(-90, -25, 180, 50, 6, touchUIStyleTrack),
+			subRect(-70, -8, 60, 16, 4, touchUIStyleHandle),
+		},
+	}
+}
+
+// compressorRoleOrder is the left-to-right column order compressor parameters appear in.
+var compressorRoleOrder = []rwp.TouchUICompressorParam_RoleE{
+	rwp.TouchUICompressorParam_THRESHOLD,
+	rwp.TouchUICompressorParam_RATIO,
+	rwp.TouchUICompressorParam_KNEE,
+	rwp.TouchUICompressorParam_MAKEUP,
+	rwp.TouchUICompressorParam_ATTACK,
+	rwp.TouchUICompressorParam_RELEASE,
+}
+
+// compressorRoleName is what a compressor parameter is called in the topology when it carries
+// no Label of its own.
+var compressorRoleName = map[rwp.TouchUICompressorParam_RoleE]string{
+	rwp.TouchUICompressorParam_THRESHOLD: "Threshold",
+	rwp.TouchUICompressorParam_RATIO:     "Ratio",
+	rwp.TouchUICompressorParam_KNEE:      "Knee",
+	rwp.TouchUICompressorParam_MAKEUP:    "Makeup",
+	rwp.TouchUICompressorParam_ATTACK:    "Attack",
+	rwp.TouchUICompressorParam_RELEASE:   "Release",
+}
+
+// compressorParamComponents derives one topology component per member parameter of a
+// COMPRESSOR, and registers the shared type def on first use. Each parameter is laid out as a
+// column anchored to the bottom half of the parent's rect so the transfer curve above remains
+// visible — the same convention eqBandComponents uses.
+func compressorParamComponents(top *topology.Topology, widget *rwp.TouchUIWidget, parent topology.TopologyHWcomponent, parentW, parentH int) []topology.TopologyHWcomponent {
+	params := widget.GetOptions().GetParams()
+	if len(params) == 0 {
+		return nil
+	}
+
+	column := map[rwp.TouchUICompressorParam_RoleE]int{}
+	for _, role := range compressorRoleOrder {
+		for _, p := range params {
+			if p.GetRole() == role {
+				column[role] = len(column)
+				break
+			}
+		}
+	}
+	if len(column) == 0 {
+		return nil
+	}
+	if _, known := top.TypeIndex[touchUICompressorParamTypeKey]; !known {
+		top.TypeIndex[touchUICompressorParamTypeKey] = touchUICompressorParamTypeDef()
+	}
+
+	gridH := parentH / 2
+	cellW := parentW / len(column)
+	boxW := cellW * 4 / 5
+	boxH := gridH * 4 / 5
+	base := touchUICompressorParamTypeDef()
+	override := scaleTypeDef(base, ratio(boxW, base.W), ratio(boxH, base.H))
+
+	out := make([]topology.TopologyHWcomponent, 0, len(params))
+	for _, p := range params {
+		col, ok := column[p.GetRole()]
+		if !ok {
+			continue
+		}
+		name := p.GetLabel()
+		if name == "" {
+			name = compressorRoleName[p.GetRole()]
+		}
+		out = append(out, topology.TopologyHWcomponent{
+			Id:           p.GetHWCID(),
+			Txt:          name,
+			Type:         touchUICompressorParamTypeKey,
+			X:            parent.X + cellW*col + (cellW-boxW)/2,
+			Y:            parent.Y + parentH - gridH + (gridH-boxH)/2,
 			TypeOverride: &override,
 		})
 	}
@@ -449,14 +546,13 @@ func touchUITypeDef(t rwp.TouchUIWidget_WidgetTypeE, opts *rwp.TouchUIWidgetOpti
 			subCircle(0, 0, 40, touchUIStyleHandle),
 		}
 	case rwp.TouchUIWidget_COMPRESSOR:
-		def.Desc = "TouchUI compressor curve" // container emits nothing; member params are separate fader HWCs
+		def.Desc = "TouchUI compressor curve" // container emits nothing; member params are separate fader HWCs (see compressorParamComponents)
 		def.W = 2*touchUICellTenthMM - touchUICellGapTenthMM
 		def.H = 2*touchUICellTenthMM - touchUICellGapTenthMM
 		def.Disp = &topology.TopologyHWcTypeDef_Display{W: 160, H: 128, Subidx: -1, Type: "touch"}
 	case rwp.TouchUIWidget_EQUALIZER:
-		// Container emits nothing; the band params are separate fader HWCs, and unlike a
-		// compressor's they are components of their own (see eqBandComponents). Wider than
-		// tall: a frequency response is read across the spectrum, so an EQ that is not at
+		// Container emits nothing; the band params are separate fader HWCs (see eqBandComponents).
+		// Wider than tall: a frequency response is read across the spectrum, so an EQ that is not at
 		// least twice as wide as it is high shows nothing useful.
 		def.Desc = "TouchUI equalizer curve"
 		def.Out = "rgb" // HWCColor recolours the curve; without an Out, Reactor never sends it
@@ -569,6 +665,7 @@ func TouchUIConfigToTopology(cfg *rwp.TouchUIConfig) *topology.Topology {
 
 			top.HWc = append(top.HWc, comp)
 			top.HWc = append(top.HWc, markerComponents(top, widget, comp, parentW, parentH)...)
+			top.HWc = append(top.HWc, compressorParamComponents(top, widget, comp, parentW, parentH)...)
 			top.HWc = append(top.HWc, eqBandComponents(top, widget, comp, parentW, parentH)...)
 		}
 

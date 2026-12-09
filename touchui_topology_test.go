@@ -255,10 +255,9 @@ func TestEditableLabelGetsItsOwnTypeDef(t *testing.T) {
 	}
 }
 
-// A compressor is ONE topology component: its member faders are addressable HWCs
-// but are known only to compressor-aware clients, so they must not leak into the
-// topology as components of their own.
-func TestCompressorMembersAreNotTopologyComponents(t *testing.T) {
+// Each compressor member parameter must be a topology component of its own (like EQ bands),
+// with a display and a default role name so configurators can name and bind behaviors to it.
+func TestCompressorParamsAreTopologyComponents(t *testing.T) {
 	top := TouchUIConfigToTopology(&rwp.TouchUIConfig{
 		Pages: []*rwp.TouchUIPage{{
 			Id: 1, GridRows: 1, GridCols: 1,
@@ -267,19 +266,70 @@ func TestCompressorMembersAreNotTopologyComponents(t *testing.T) {
 					Options: &rwp.TouchUIWidgetOptions{Params: []*rwp.TouchUICompressorParam{
 						{HWCID: 401, Role: rwp.TouchUICompressorParam_THRESHOLD},
 						{HWCID: 402, Role: rwp.TouchUICompressorParam_RATIO},
+						{HWCID: 403, Role: rwp.TouchUICompressorParam_ATTACK, Label: "Atk"},
 					}}},
 			},
 		}},
 	})
 
-	if len(top.HWc) != 1 {
-		t.Fatalf("expected only the container as a component, got %d", len(top.HWc))
-	}
+	byID := map[uint32]topology.TopologyHWcomponent{}
 	for _, comp := range top.HWc {
-		if comp.Id == 401 || comp.Id == 402 {
-			t.Errorf("compressor member %d leaked into the topology", comp.Id)
+		byID[comp.Id] = comp
+	}
+	for _, id := range []uint32{310, 401, 402, 403} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("HWC %d is missing from the topology", id)
 		}
 	}
+
+	if got := byID[401].Txt; got != "Threshold" {
+		t.Errorf("compressor param 401 is called %q, want \"Threshold\"", got)
+	}
+	if got := byID[402].Txt; got != "Ratio" {
+		t.Errorf("compressor param 402 is called %q, want \"Ratio\"", got)
+	}
+	if got := byID[403].Txt; got != "Atk" {
+		t.Errorf("compressor param 403 with explicit label is called %q, want \"Atk\"", got)
+	}
+	def, ok := top.TypeIndex[byID[401].Type]
+	if !ok {
+		t.Fatalf("compressor param type %d is not in the TypeIndex", byID[401].Type)
+	}
+	if def.Disp == nil {
+		t.Error("compressor parameters have no display, so no text feedback would ever reach them")
+	}
+	if def.In != "av" {
+		t.Errorf("compressor parameter In = %q, want \"av\" — it is an ordinary fader", def.In)
+	}
+	if byID[402].X <= byID[401].X || byID[403].X <= byID[402].X {
+		t.Errorf("compressor params were not laid out left-to-right: x=%d, %d, %d", byID[401].X, byID[402].X, byID[403].X)
+	}
+	comp := byID[310]
+	compH := top.TypeIndex[comp.Type].H
+	if comp.TypeOverride != nil {
+		compH = comp.TypeOverride.H
+	}
+	midY := comp.Y + compH/2
+	for _, id := range []uint32{401, 402, 403} {
+		if byID[id].Y < midY {
+			t.Errorf("compressor param %d sits in the top half of the widget (y=%d, widget mid=%d)",
+				id, byID[id].Y, midY)
+		}
+	}
+}
+
+func TestCompressorUnknownRoleDoesNotPanic(t *testing.T) {
+	TouchUIConfigToTopology(&rwp.TouchUIConfig{
+		Pages: []*rwp.TouchUIPage{{
+			Id: 1, GridRows: 1, GridCols: 1,
+			Widgets: []*rwp.TouchUIWidget{
+				{HWCID: 310, Type: rwp.TouchUIWidget_COMPRESSOR, Row: 1, Col: 1,
+					Options: &rwp.TouchUIWidgetOptions{Params: []*rwp.TouchUICompressorParam{
+						{HWCID: 401, Role: 99},
+					}}},
+			},
+		}},
+	})
 }
 
 // The opposite of the compressor above, and deliberately so: an EQ is driven from the
