@@ -517,11 +517,22 @@ func WriteDisplayTileNew(textStruct *rwp.HWCText, width int, height int, shrink 
 	disp := monogfx.MonoImg{}
 	disp.NewImage(width, height)
 
-	if textStruct.BackgroundColor != nil {
-		disp.SetOLEDBckgColor(convertToColorRGB16bit(*textStruct.BackgroundColor))
+	// RGB colours keep their full precision on the rendered tile; only colour indexes go via
+	// the 6-bit UniSketch palette. (UniSketch panels get text, not this image, and remap RGB
+	// themselves via convertToColorInteger.)
+	if c := textStruct.BackgroundColor; c != nil {
+		if c.ColorRGB != nil {
+			disp.SetOLEDBckgColorRGB(uint8(c.ColorRGB.Red), uint8(c.ColorRGB.Green), uint8(c.ColorRGB.Blue))
+		} else {
+			disp.SetOLEDBckgColor(convertToColorRGB16bit(*c))
+		}
 	}
-	if textStruct.PixelColor != nil {
-		disp.SetOLEDPixelColor(convertToColorRGB16bit(*textStruct.PixelColor))
+	if c := textStruct.PixelColor; c != nil {
+		if c.ColorRGB != nil {
+			disp.SetOLEDPixelColorRGB(uint8(c.ColorRGB.Red), uint8(c.ColorRGB.Green), uint8(c.ColorRGB.Blue))
+		} else {
+			disp.SetOLEDPixelColor(convertToColorRGB16bit(*c))
+		}
 	}
 
 	wShrink := su.Qint(shrink&1 > 0, 1, 0) // Cuts a pixel off in the right side of tile - used fx. when you have a 2x4 tile grid in a 256x64 pixel display to create visual distance between tiles
